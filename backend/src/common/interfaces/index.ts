@@ -1,0 +1,5 @@
+export * from "./user.interface"
+export * from "./medicine.interface"
+export * from "./neededMedicine.interface"
+export * from "./service.interface"
+export * from "./sale.interface"

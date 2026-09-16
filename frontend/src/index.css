@@ -1,0 +1,102 @@
+@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Cairo", "Segoe UI", Tahoma, sans-serif;
+
+  --color-brand-50: #f1f9f8;
+  --color-brand-100: #dbeeec;
+  --color-brand-200: #b6ddd8;
+  --color-brand-300: #86c4bd;
+  --color-brand-400: #52a59d;
+  --color-brand-500: #327f7a;
+  --color-brand-600: #256461;
+  --color-brand-700: #1f504e;
+  --color-brand-800: #1b4140;
+  --color-brand-900: #183736;
+
+  --color-ink-25: #fbfaf9;
+  --color-ink-50: #f7f6f4;
+  --color-ink-100: #eeece8;
+  --color-ink-200: #ddd9d2;
+  --color-ink-300: #c2bcb1;
+  --color-ink-400: #9c9487;
+  --color-ink-500: #7a7266;
+  --color-ink-600: #5c554b;
+  --color-ink-700: #46403a;
+  --color-ink-800: #302c27;
+  --color-ink-900: #1f1c19;
+
+  --color-success-50: #eefbf3;
+  --color-success-100: #d6f5e0;
+  --color-success-600: #0f9d58;
+  --color-success-700: #0b7c46;
+
+  --color-danger-50: #fdf1f0;
+  --color-danger-100: #fbdedb;
+  --color-danger-600: #d13b30;
+  --color-danger-700: #a92e25;
+
+  --color-warning-50: #fdf6ec;
+  --color-warning-100: #faead0;
+  --color-warning-600: #b1720b;
+  --color-warning-700: #8f5c08;
+
+  --shadow-card: 0 1px 2px rgba(31, 28, 25, 0.05), 0 1px 3px rgba(31, 28, 25, 0.06);
+  --shadow-popover: 0 10px 30px rgba(31, 28, 25, 0.12), 0 2px 8px rgba(31, 28, 25, 0.06);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background:
+    radial-gradient(circle at top right, rgba(82, 165, 157, 0.08), transparent 24%),
+    linear-gradient(180deg, #f8f7f5 0%, #f4f2ef 100%);
+  color: var(--color-ink-900);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-300) transparent;
+}
+
+::selection {
+  background: rgba(39, 100, 97, 0.18);
+}
+
+button,
+input,
+textarea,
+select {
+  transition: all 0.15s ease;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-ink-300);
+  border-radius: 8px;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-in {
+  animation: fade-in 0.15s ease-out;
+}
