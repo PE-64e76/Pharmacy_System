@@ -7,6 +7,7 @@ import type { User } from "@/types";
 interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
+  isAdmin: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -64,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user: user ?? null,
         isAuthenticated: hasToken && !!user,
+        isAdmin: user?.role === "admin",
         isLoading: hasToken && (isLoading || isFetching) && !user,
         login,
         logout,

@@ -13,6 +13,7 @@ import { PageSpinner } from "@/components/ui/Spinner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { MedicineFormModal } from "@/components/shared/MedicineFormModal";
 import { useToast } from "@/components/ui/Toast";
+import { useAuth } from "@/context/AuthContext";
 import { medicineApi } from "@/api/medicine";
 import { extractErrorMessage } from "@/api/client";
 import { invalidateCatalogDependents } from "@/lib/invalidateCatalogDependents";
@@ -21,6 +22,7 @@ import type { Medicine } from "@/types";
 import type { MedicineFormValues } from "@/lib/formSchemas";
 
 export function MedicinesPage() {
+  const { isAdmin } = useAuth();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
@@ -95,15 +97,17 @@ export function MedicinesPage() {
           <h1 className="text-xl font-extrabold text-ink-900">إدارة الأدوية</h1>
           <p className="text-sm text-ink-500">إضافة وتعديل وإدارة مخزون الأدوية</p>
         </div>
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          إضافة دواء
-        </Button>
+        {isAdmin && (
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            إضافة دواء
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -146,10 +150,12 @@ export function MedicinesPage() {
             title="لا توجد أدوية"
             description="ابدأ بإضافة أول دواء إلى المخزون"
             action={
-              <Button onClick={() => setFormOpen(true)}>
-                <Plus className="h-4 w-4" />
-                إضافة دواء
-              </Button>
+              isAdmin && (
+                <Button onClick={() => setFormOpen(true)}>
+                  <Plus className="h-4 w-4" />
+                  إضافة دواء
+                </Button>
+              )
             }
           />
         ) : (
@@ -163,7 +169,7 @@ export function MedicinesPage() {
                   <TH>الكمية المتاحة</TH>
                   <TH>وحدة التعبئة</TH>
                   <TH>الحالة</TH>
-                  <TH className="text-left">إجراءات</TH>
+                  {isAdmin && <TH className="text-left">إجراءات</TH>}
                 </TR>
               </THead>
               <TBody>
@@ -206,23 +212,25 @@ export function MedicinesPage() {
                         {medicine.isActive ? "نشط" : "غير نشط"}
                       </Badge>
                     </TD>
-                    <TD>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            setEditing(medicine);
-                            setFormOpen(true);
-                          }}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => setDeleting(medicine)}>
-                          <Trash2 className="h-4 w-4 text-danger-600" />
-                        </Button>
-                      </div>
-                    </TD>
+                    {isAdmin && (
+                      <TD>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setEditing(medicine);
+                              setFormOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" onClick={() => setDeleting(medicine)}>
+                            <Trash2 className="h-4 w-4 text-danger-600" />
+                          </Button>
+                        </div>
+                      </TD>
+                    )}
                   </TR>
                 ))}
               </TBody>

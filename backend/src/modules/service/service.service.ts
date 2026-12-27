@@ -4,6 +4,7 @@ import { ServiceRepository } from "../../DB/repository/service.repository";
 import { CreateServiceDTO, ListServicesQueryDTO, UpdateServiceDTO } from "./service.dto";
 import { IPagination } from "../medicine/medicine.entity";
 import { QueryFilter } from "mongoose";
+import { escapeRegex } from "../../common/utils";
 
 class ServiceService {
     private readonly serviceRepository: ServiceRepository;
@@ -20,7 +21,7 @@ class ServiceService {
 
         const filter: QueryFilter<IService> = { isActive: true };
         if (search) {
-            filter.name = { $regex: search, $options: "i" };
+            filter.name = { $regex: escapeRegex(search), $options: "i" };
         }
 
         const [data, total] = await Promise.all([

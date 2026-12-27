@@ -1,3 +1,5 @@
+import { RoleEnum } from "../enum";
+
 export interface IUser {
     firstName: string;
     lastName: string;
@@ -5,6 +7,7 @@ export interface IUser {
 
     email: string;
     password: string;
+    role: RoleEnum;
     confirmEmail?: Date;
     changeCredentialsTime?: Date;
 

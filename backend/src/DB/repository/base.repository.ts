@@ -121,6 +121,10 @@ export abstract class BaseRepository<TRawDocument> {
         return await this.model.findByIdAndUpdate(id, data, options as any) as HydratedDocument<TRawDocument> | null;
     }
 
+    async deleteOne({ filter }: { filter: QueryFilter<TRawDocument>; }) {
+        return await this.model.deleteOne(filter);
+    }
+
     async findByIdAndDelete({
         id
     }: {

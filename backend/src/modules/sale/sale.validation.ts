@@ -6,7 +6,7 @@ export const createSale = {
     body: z.strictObject({
         items: z.array(z.strictObject({
             medicineId: generalValidationFields.id,
-            quantity: z.number({ error: "Quantity is required" }).min(1),
+            quantity: z.number({ error: "Quantity is required" }).int().min(1),
             source: z.enum(["medicine", "neededMedicine", "service"]).default("medicine"),
             unit: z.enum(["box", "strip"]).default("box"),
         })).min(1, { error: "Sale must have at least one item" }),

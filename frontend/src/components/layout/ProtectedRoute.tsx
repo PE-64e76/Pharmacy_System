@@ -20,6 +20,12 @@ export function ProtectedRoute() {
   return <Outlet />;
 }
 
+// Must be nested inside ProtectedRoute. The server enforces the same rule.
+export function AdminRoute() {
+  const { isAdmin } = useAuth();
+  return isAdmin ? <Outlet /> : <Navigate to="/" replace />;
+}
+
 export function GuestRoute() {
   const { isAuthenticated, isLoading } = useAuth();
 

@@ -18,6 +18,12 @@ export class ConflictException extends ApplicationException {
     }
 }
 
+export class ForbiddenException extends ApplicationException {
+    constructor(message: string = "Forbidden", cause?: unknown) {
+        super(message, 403, cause);
+    }
+}
+
 export class UnauthorizedException extends ApplicationException {
     constructor(message: string = "Unauthorized", cause?: unknown) {
         super(message, 401, cause);

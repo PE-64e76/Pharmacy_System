@@ -75,7 +75,13 @@ export class TokenService {
         }
         const secret = this.getTokenSignature(tokenApproachEnum);
 
-        const verifiedData = jwt.verify(token, secret);
+        let verifiedData: JwtPayload;
+        try {
+            verifiedData = await this.verify({ token, secret });
+        } catch {
+            // 401 is what tells the frontend to refresh the access token.
+            throw new UnauthorizedException("Invalid or expired token");
+        }
         const user = await this.userRepository.findOne({ filter: { _id: verifiedData.sub } });
         if (!user) {
             throw new NotFoundException("Not register account");

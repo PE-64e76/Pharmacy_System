@@ -11,8 +11,10 @@ import {
   Menu,
   X,
   User as UserIcon,
+  UserPlus,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { AddCashierDialog } from "@/components/shared/AddCashierDialog";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -20,19 +22,23 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string; }>;
   end?: boolean;
+  adminOnly?: boolean;
 }
 
-const navItems: NavItem[] = [
+const allNavItems: NavItem[] = [
   { to: "/", label: "الكاشير", icon: ShoppingCart, end: true },
   { to: "/sales", label: "الفواتير", icon: Receipt },
   { to: "/medicines", label: "الأدوية", icon: Pill },
   { to: "/needed-medicines", label: "أدوية مطلوبة", icon: ClipboardList },
   { to: "/services", label: "الخدمات", icon: Stethoscope },
-  { to: "/reports", label: "التقارير", icon: BarChart3 },
+  { to: "/reports", label: "التقارير", icon: BarChart3, adminOnly: true },
 ];
 
 export function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, isAdmin, logout } = useAuth();
+  const navItems = allNavItems.filter((item) => isAdmin || !item.adminOnly);
+  const [addingCashier, setAddingCashier] = useState(false);
+  const onAddCashier = isAdmin ? () => setAddingCashier(true) : undefined;
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -45,7 +51,7 @@ export function AppLayout() {
     <div className="flex h-screen bg-gradient-to-br from-ink-50 via-white to-brand-50">
       {/* Sidebar — desktop */}
       <aside className="hidden w-[280px] shrink-0 flex-col border-l border-ink-100 bg-white/90 shadow-[0_0_0_1px_rgba(31,28,25,0.02)] backdrop-blur-sm lg:flex">
-        <SidebarContent user={user} navItems={navItems} onLogout={handleLogout} />
+        <SidebarContent user={user} navItems={navItems} onLogout={handleLogout} onAddCashier={onAddCashier} />
       </aside>
 
       {/* Sidebar — mobile drawer */}
@@ -71,11 +77,14 @@ export function AppLayout() {
               user={user}
               navItems={navItems}
               onLogout={handleLogout}
+              onAddCashier={onAddCashier}
               onNavigate={() => setMobileOpen(false)}
             />
           </aside>
         </div>
       )}
+
+      <AddCashierDialog open={addingCashier} onClose={() => setAddingCashier(false)} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar — mobile only */}
@@ -109,11 +118,13 @@ function SidebarContent({
   user,
   navItems,
   onLogout,
+  onAddCashier,
   onNavigate,
 }: {
   user: { firstName: string; lastName: string; email?: string; username?: string; } | null;
   navItems: NavItem[];
   onLogout: () => void;
+  onAddCashier?: () => void;
   onNavigate?: () => void;
 }) {
   return (
@@ -161,6 +172,15 @@ function SidebarContent({
             </p>
           </div>
         </div>
+        {onAddCashier && (
+          <button
+            onClick={onAddCashier}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-ink-600 transition hover:bg-ink-50 hover:text-ink-900"
+          >
+            <UserPlus className="h-[18px] w-[18px]" />
+            إضافة كاشير
+          </button>
+        )}
         <button
           onClick={onLogout}
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-danger-600 transition hover:bg-danger-50"

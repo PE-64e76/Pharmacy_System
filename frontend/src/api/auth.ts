@@ -37,6 +37,7 @@ export const authApi = {
 };
 
 export const userApi = {
+  createCashier: (payload: SignupPayload) => apiClient.post("/user/", payload),
   profile: () => apiClient.get("/user/"),
   logout: (flag: 0 | 1 = 1) => apiClient.post("/user/logout", { flag }),
 };

@@ -14,6 +14,7 @@ import { PageSpinner } from "@/components/ui/Spinner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SaleDetailModal } from "@/components/shared/SaleDetailModal";
 import { useToast } from "@/components/ui/Toast";
+import { useAuth } from "@/context/AuthContext";
 import { saleApi } from "@/api/sale";
 import { extractErrorMessage } from "@/api/client";
 import { invalidateCatalogDependents } from "@/lib/invalidateCatalogDependents";
@@ -36,6 +37,7 @@ const statusBadge: Record<string, "success" | "danger" | "warning"> = {
 const paymentLabel: Record<string, string> = { cash: "نقدًا", visa: "فيزا" };
 
 export function SalesPage() {
+  const { isAdmin } = useAuth();
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [selectedDate, setSelectedDate] = useState(formatDateInput());
   const [status, setStatus] = useState<SaleStatus | "">("");
@@ -192,7 +194,7 @@ export function SalesPage() {
                       </Badge>
                     </TD>
                     <TD onClick={(e) => e.stopPropagation()}>
-                      {sale.status === "completed" && (
+                      {isAdmin && sale.status === "completed" && (
                         <Button variant="ghost" size="sm" onClick={() => setCancellingId(sale._id)}>
                           إلغاء
                         </Button>
@@ -212,6 +214,7 @@ export function SalesPage() {
 
       <SaleDetailModal
         saleId={selectedSaleId}
+        allowCancel={isAdmin}
         onClose={() => setSelectedSaleId(null)}
         onCancelled={() => selectedSaleId && setCancellingId(selectedSaleId)}
       />

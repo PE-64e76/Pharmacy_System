@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import express from "express";
 import { authRouter, medicineRouter, neededMedicineRouter, saleRouter, serviceRouter, userRouter } from "./modules";
+import authService from "./modules/auth/auth.service";
 import cors from "cors";
 import path from "node:path";
 import rateLimit from "express-rate-limit";
@@ -63,6 +64,7 @@ export const bootstrap = async (): Promise<void> => {
 
     // DB
     await connectDB();
+    await authService.ensureAdmin();
 
     // Redis
     await redisService.connect();

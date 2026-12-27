@@ -16,6 +16,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
+import { useAuth } from "@/context/AuthContext";
 import { serviceApi } from "@/api/service";
 import { extractErrorMessage } from "@/api/client";
 import { invalidateCatalogDependents } from "@/lib/invalidateCatalogDependents";
@@ -24,6 +25,7 @@ import { serviceFormSchema, type ServiceFormValues } from "@/lib/formSchemas";
 import type { Service } from "@/types";
 
 export function ServicesPage() {
+  const { isAdmin } = useAuth();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
@@ -96,15 +98,17 @@ export function ServicesPage() {
           <h1 className="text-xl font-extrabold text-ink-900">الخدمات</h1>
           <p className="text-sm text-ink-500">خدمات الصيدلية الثابتة السعر (وزن، قياس ضغط، ...)</p>
         </div>
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          إضافة خدمة
-        </Button>
+        {isAdmin && (
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            إضافة خدمة
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -147,7 +151,7 @@ export function ServicesPage() {
                   <TH>اسم الخدمة</TH>
                   <TH>السعر</TH>
                   <TH>الحالة</TH>
-                  <TH className="text-left">إجراءات</TH>
+                  {isAdmin && <TH className="text-left">إجراءات</TH>}
                 </TR>
               </THead>
               <TBody>
@@ -160,23 +164,25 @@ export function ServicesPage() {
                         {service.isActive ? "نشطة" : "غير نشطة"}
                       </Badge>
                     </TD>
-                    <TD>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            setEditing(service);
-                            setFormOpen(true);
-                          }}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => setDeleting(service)}>
-                          <Trash2 className="h-4 w-4 text-danger-600" />
-                        </Button>
-                      </div>
-                    </TD>
+                    {isAdmin && (
+                      <TD>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setEditing(service);
+                              setFormOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" onClick={() => setDeleting(service)}>
+                            <Trash2 className="h-4 w-4 text-danger-600" />
+                          </Button>
+                        </div>
+                      </TD>
+                    )}
                   </TR>
                 ))}
               </TBody>

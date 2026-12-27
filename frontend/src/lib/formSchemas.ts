@@ -20,7 +20,7 @@ export const medicineFormSchema = z.object({
   quantity: requiredNumberString("الكمية مطلوبة", "الكمية يجب أن تكون رقمًا موجبًا"),
   barcode: z.string().trim().max(50).optional().or(z.literal("")),
   stripsPerBox: z
-    .union([z.coerce.number().int().min(1).max(1000), z.literal("")])
+    .union([z.coerce.number<number>().int().min(1).max(1000), z.literal("")])
     .optional(),
   packagingUnit: z.string().trim().max(30).optional().or(z.literal("")),
 });

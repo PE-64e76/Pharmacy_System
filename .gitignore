@@ -1,9 +1,10 @@
-README.md
+# Local-only helpers
 setup.js
 start-local.ps1
+*.local.md
 
 .env*
-**/.env*
+!.env.example
 
 backend/node_modules/
 backend/dist/
@@ -12,7 +13,7 @@ backend/public/
 frontend/node_modules/
 frontend/dist/
 
+*.tsbuildinfo
 *.log
-npm-debug.log*
 .DS_Store
 Thumbs.db

@@ -1,5 +1,6 @@
 import { model, models, Schema } from "mongoose";
 import { IUser } from "../../common/interfaces";
+import { RoleEnum } from "../../common/enum";
 
 
 const userSchema = new Schema<IUser>({
@@ -7,6 +8,7 @@ const userSchema = new Schema<IUser>({
     lastName: { type: String, required: [true, "Last name is required"], minLength: 2, maxLength: 25 },
     email: { type: String, required: true, unique: true },
     password: { type: String, required: true, select: false },
+    role: { type: String, enum: RoleEnum, default: RoleEnum.Cashier },
     changeCredentialsTime: { type: Date, required: false },
     confirmEmail: { type: Date, required: false },
 

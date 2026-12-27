@@ -5,6 +5,7 @@ import { PaymentTypeEnum, SaleStatusEnum } from "../../common/enum";
 import { MedicineRepository } from "../../DB/repository/medicine.repository";
 import { NeededMedicineRepository } from "../../DB/repository/neededMedicine.repository";
 import { ServiceRepository } from "../../DB/repository/service.repository";
+import { escapeRegex, formatLocalDate, toLocalDayRange } from "../../common/utils";
 import { SaleRepository } from "../../DB/repository/sale.repository";
 import { CreateSaleDTO, DailyReportQueryDTO, ListSalesQueryDTO } from "./sale.dto";
 import { IPagination } from "../medicine/medicine.entity";
@@ -45,16 +46,6 @@ function lineTotalForSaleItem(quantity: number, unit: "box" | "strip", boxPrice:
     return fullBoxes * boxPrice + remainderStrips * stripPrice;
 }
 
-// The invoice list is keyed off the pharmacy's local business day, not the host machine's
-// timezone. A selected date like 2026-09-12 in the app means "the whole day in Africa/Cairo"
-// (UTC+2), not "midnight in the server's timezone". Converting with an explicit +02:00 offset
-// ensures sales created at 23:35Z on 2026-09-11 are treated as the next local business day.
-function toLocalDayRange(dateString: string): { start: Date; end: Date; } {
-    const start = new Date(`${dateString}T00:00:00+02:00`);
-    const end = new Date(`${dateString}T23:59:59.999+02:00`);
-    return { start, end };
-}
-
 class SaleService {
     private readonly saleRepository: SaleRepository;
     private readonly medicineRepository: MedicineRepository;
@@ -67,14 +58,42 @@ class SaleService {
         this.serviceRepository = new ServiceRepository();
     }
 
+    private async returnStock(items: ISaleItem[]): Promise<void> {
+        for (const item of items) {
+            if (item.itemSource === "Service") {
+                continue; // nothing to restore
+            }
+
+            const data = { $inc: { quantity: stockDelta(item.unit, item.quantity, item.stripsPerBox) } };
+            if (item.itemSource !== "NeededMedicine") {
+                await this.medicineRepository.updateOne({ filter: { _id: item.medicineId }, data });
+                continue;
+            }
+
+            let restored = await this.neededMedicineRepository.updateOne({ filter: { _id: item.medicineId }, data });
+            // The needed medicine may have already been deleted (fully collected). The same barcode
+            // may have been requested again since, otherwise re-create it from the sale's snapshot.
+            if (restored.matchedCount === 0 && item.barcode) {
+                restored = await this.neededMedicineRepository.updateOne({ filter: { barcode: item.barcode }, data });
+            }
+            if (restored.matchedCount === 0) {
+                await this.neededMedicineRepository.createOne({
+                    data: {
+                        name: item.medicineName,
+                        price: item.boxPrice,
+                        barcode: item.barcode,
+                        stripsPerBox: item.stripsPerBox,
+                        packagingUnit: item.packagingUnit,
+                        quantity: data.$inc.quantity,
+                    },
+                });
+            }
+        }
+    }
+
     async create({ items, discount, paymentType, notes }: CreateSaleDTO, cashierId: Types.ObjectId): Promise<ISale> {
         const saleItems: ISaleItem[] = [];
         let subtotal = 0;
-        const requestedStripsByMedicine = new Map<string, number>();
-        // Cache each fetched medicine/needed-medicine doc by its "source:id" key so the
-        // stock-sufficiency check below can reuse it instead of re-querying the same
-        // document a second time.
-        const fetchedByKey = new Map<string, { name: string; quantity: number; }>();
 
         for (const item of items) {
             // A fixed service (weighing, InBody, nebulizer session, ...) has no stock to
@@ -118,11 +137,6 @@ class SaleService {
                 throw new BadRequestException(`This medicine is not sold by strips: ${medicine.name}`);
             }
 
-            const stripEquivalent = quantityToStrips(item.quantity, item.unit, medicine.stripsPerBox);
-            const key = `${item.source}:${medicine._id.toString()}`;
-            requestedStripsByMedicine.set(key, (requestedStripsByMedicine.get(key) || 0) + stripEquivalent);
-            fetchedByKey.set(key, { name: medicine.name, quantity: medicine.quantity });
-
             const unitPrice = item.unit === "strip"
                 // Whole-number strip price, same rounding as the pricePerStrip virtual.
                 ? Math.round(medicine.price / (medicine.stripsPerBox as number))
@@ -146,56 +160,55 @@ class SaleService {
             });
         }
 
-        for (const [key, requestedStrips] of requestedStripsByMedicine) {
-            // The doc was already fetched (and confirmed to exist) while building saleItems
-            // above, and nothing has written to stock yet, so the cached quantity is current.
-            const medicine = fetchedByKey.get(key) as { name: string; quantity: number; };
-            if (requestedStrips > medicine.quantity) {
-                throw new BadRequestException(`Insufficient quantity for: ${medicine.name}`);
-            }
-        }
-
         const total = subtotal - discount;
         if (total < 0) {
             throw new BadRequestException("Discount cannot be greater than subtotal");
         }
 
-        const sale = await this.saleRepository.createOne({
-            data: {
-                items: saleItems,
-                subtotal,
-                discount,
-                total,
-                cashierId,
-                paymentType,
-                notes,
-                status: SaleStatusEnum.Completed,
-            },
-        });
-
-        for (const item of saleItems) {
-            if (item.itemSource === "Service") {
-                continue; // no stock to touch
+        // Stock is taken before the invoice is saved, and each decrement only matches while enough
+        // is left, so concurrent sales can never oversell. Any failure gives the stock back.
+        // shortcut: a crash between the two writes leaves stock deducted without an invoice, use a transaction once MongoDB runs as a replica set.
+        const taken: ISaleItem[] = [];
+        let sale: ISale;
+        try {
+            for (const item of saleItems) {
+                if (item.itemSource === "Service") {
+                    continue; // no stock to touch
+                }
+                const delta = stockDelta(item.unit, item.quantity, item.stripsPerBox);
+                const repository = item.itemSource === "NeededMedicine" ? this.neededMedicineRepository : this.medicineRepository;
+                const result = await repository.updateOne({
+                    filter: { _id: item.medicineId, quantity: { $gte: delta } },
+                    data: { $inc: { quantity: -delta } },
+                });
+                if (result.matchedCount === 0) {
+                    throw new BadRequestException(`Insufficient quantity for: ${item.medicineName}`);
+                }
+                taken.push(item);
             }
 
-            const isNeeded = item.itemSource === "NeededMedicine";
-            const delta = stockDelta(item.unit, item.quantity, item.stripsPerBox);
+            sale = await this.saleRepository.createOne({
+                data: {
+                    items: saleItems,
+                    subtotal,
+                    discount,
+                    total,
+                    cashierId,
+                    paymentType,
+                    notes,
+                    status: SaleStatusEnum.Completed,
+                },
+            });
+        } catch (error) {
+            await this.returnStock(taken);
+            throw error;
+        }
 
-            if (isNeeded) {
-                const updated = await this.neededMedicineRepository.findByIdAndUpdate({
-                    id: item.medicineId.toString(),
-                    data: { $inc: { quantity: -delta } },
-                });
-                // Once a needed medicine has been fully collected by the customer, remove it
-                // from the "Needed Medicines" list so only the still-pending requests remain.
-                if (updated && updated.quantity <= 0) {
-                    await this.neededMedicineRepository.findByIdAndDelete({ id: item.medicineId.toString() });
-                }
-            } else {
-                await this.medicineRepository.updateOne({
-                    filter: { _id: item.medicineId },
-                    data: { $inc: { quantity: -delta } },
-                });
+        // Once a needed medicine has been fully collected by the customer, remove it
+        // from the "Needed Medicines" list so only the still-pending requests remain.
+        for (const item of taken) {
+            if (item.itemSource === "NeededMedicine") {
+                await this.neededMedicineRepository.deleteOne({ filter: { _id: item.medicineId, quantity: { $lte: 0 } } });
             }
         }
 
@@ -210,7 +223,7 @@ class SaleService {
             filter.status = status;
         }
         if (invoiceNumber) {
-            filter.invoiceNumber = { $regex: invoiceNumber.trim(), $options: "i" };
+            filter.invoiceNumber = { $regex: escapeRegex(invoiceNumber.trim()), $options: "i" };
         }
         if (startDate || endDate) {
             filter.createdAt = {};
@@ -220,7 +233,7 @@ class SaleService {
             }
             if (endDate) {
                 const { end } = toLocalDayRange(endDate);
-                filter.createdAt.$lte = end;
+                filter.createdAt.$lt = end;
             }
         }
 
@@ -264,49 +277,15 @@ class SaleService {
         if (!sale) {
             throw new NotFoundException("Sale not found");
         }
-        if (sale.status === SaleStatusEnum.Cancelled) {
+        // Only one of two simultaneous cancels can match, so stock is returned once.
+        const claimed = await this.saleRepository.updateOne({
+            filter: { _id: sale._id, status: { $ne: SaleStatusEnum.Cancelled } },
+            data: { status: SaleStatusEnum.Cancelled, cancelledBy, cancelledAt: new Date() },
+        });
+        if (claimed.matchedCount === 0) {
             throw new ConflictException("Sale is already cancelled");
         }
-
-        for (const item of sale.items) {
-            if (item.itemSource === "Service") {
-                continue; // nothing to restore
-            }
-
-            const isNeeded = item.itemSource === "NeededMedicine";
-            const delta = stockDelta(item.unit, item.quantity, item.stripsPerBox);
-
-            if (isNeeded) {
-                const restored = await this.neededMedicineRepository.updateOne({
-                    filter: { _id: item.medicineId },
-                    data: { $inc: { quantity: delta } },
-                });
-                // The needed medicine may have already been deleted (fully collected), so
-                // re-create it using the snapshot saved on the sale item.
-                if (restored.matchedCount === 0) {
-                    await this.neededMedicineRepository.createOne({
-                        data: {
-                            name: item.medicineName,
-                            price: item.boxPrice,
-                            barcode: item.barcode,
-                            stripsPerBox: item.stripsPerBox,
-                            packagingUnit: item.packagingUnit,
-                            quantity: delta,
-                        },
-                    });
-                }
-            } else {
-                await this.medicineRepository.updateOne({
-                    filter: { _id: item.medicineId },
-                    data: { $inc: { quantity: delta } },
-                });
-            }
-        }
-
-        sale.status = SaleStatusEnum.Cancelled;
-        sale.cancelledBy = cancelledBy;
-        sale.cancelledAt = new Date();
-        await sale.save();
+        await this.returnStock(sale.items);
 
         const cancelledSale = await this.saleRepository.findById({
             id,
@@ -324,11 +303,11 @@ class SaleService {
 
     async dailyReport({ date }: DailyReportQueryDTO): Promise<IDailyReport> {
         const reportDate = date ? new Date(date) : new Date();
-        const dayKey = date || reportDate.toISOString().slice(0, 10);
+        const dayKey = date || formatLocalDate(reportDate);
         const { start: startOfDay, end: endOfDay } = toLocalDayRange(dayKey);
 
         const sales = await this.saleRepository.find({
-            filter: { createdAt: { $gte: startOfDay, $lte: endOfDay } },
+            filter: { createdAt: { $gte: startOfDay, $lt: endOfDay } },
             options: { lean: true },
         });
 
@@ -375,12 +354,12 @@ class SaleService {
     // cancelled after the fact — is automatically excluded with nothing to subtract by hand.
     async dailyMedicineSummary({ date }: DailyReportQueryDTO): Promise<IDailyMedicineSummary> {
         const reportDate = date ? new Date(date) : new Date();
-        const dayKey = date || reportDate.toISOString().slice(0, 10);
+        const dayKey = date || formatLocalDate(reportDate);
         const { start: startOfDay, end: endOfDay } = toLocalDayRange(dayKey);
 
         const sales = await this.saleRepository.find({
             filter: {
-                createdAt: { $gte: startOfDay, $lte: endOfDay },
+                createdAt: { $gte: startOfDay, $lt: endOfDay },
                 status: SaleStatusEnum.Completed,
             },
             options: { lean: true },

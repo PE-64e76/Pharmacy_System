@@ -4,6 +4,7 @@ import { MedicineRepository } from "../../DB/repository/medicine.repository";
 import { CreateMedicineDTO, ListMedicinesQueryDTO, UpdateMedicineDTO } from "./medicine.dto";
 import { IPagination } from "./medicine.entity";
 import { QueryFilter } from "mongoose";
+import { escapeRegex } from "../../common/utils";
 import { DEFAULT_PACKAGING_UNIT, normalizePackagingUnit } from "../../common/utils/packaging";
 
 class MedicineService {
@@ -28,8 +29,8 @@ class MedicineService {
         if (search) {
             // Search by medicine name or barcode, whichever the cashier typed / scanned.
             filter.$or = [
-                { name: { $regex: search, $options: "i" } },
-                { barcode: { $regex: search, $options: "i" } },
+                { name: { $regex: escapeRegex(search), $options: "i" } },
+                { barcode: { $regex: escapeRegex(search), $options: "i" } },
             ];
         }
 

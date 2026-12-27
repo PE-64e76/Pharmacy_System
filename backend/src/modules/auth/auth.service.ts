@@ -1,5 +1,5 @@
-import { EmailEnum } from "../../common/enum";
-import { ConflictException, NotFoundException } from "../../common/exceptions";
+import { EmailEnum, RoleEnum } from "../../common/enum";
+import { ConflictException, ForbiddenException, NotFoundException } from "../../common/exceptions";
 import { IUser } from "../../common/interfaces";
 import { RedisService, redisService, TokenService } from "../../common/services";
 import { createOtp } from "../../common/utils";
@@ -58,7 +58,46 @@ class AuthenticationService {
     };
 
 
-    public async signup({ email, password, username }: SignupDTO): Promise<IUser> {
+    private async assertSignupOpen(): Promise<void> {
+        if (await this.userRepository.findOne({ filter: { role: RoleEnum.Admin } })) {
+            throw new ForbiddenException("Signup is closed, ask the admin to create your account");
+        }
+    }
+
+    // Databases created before roles existed have no admin: the oldest confirmed account gets it.
+    public async ensureAdmin(): Promise<void> {
+        if (await this.userRepository.findOne({ filter: { role: RoleEnum.Admin } })) {
+            return;
+        }
+        const [oldest] = await this.userRepository.find({
+            filter: { confirmEmail: { $exists: true } },
+            options: { sort: { createdAt: 1 }, limit: 1 },
+        });
+        if (oldest) {
+            oldest.role = RoleEnum.Admin;
+            await oldest.save();
+        }
+    }
+
+    // Public signup only sets up the first (admin) account; the role is granted once the email is confirmed.
+    public async signup(inputs: SignupDTO): Promise<IUser> {
+        await this.assertSignupOpen();
+        const user = await this.createAccount(inputs);
+        const { email } = inputs;
+
+        emailEmitter.emit("sendEmail", async () => {
+            await this.sendEmailOtp({ title: "Verify_Email", subject: EmailEnum.ConfirmEmail, email });
+        });
+
+        return user;
+    }
+
+    // Called by an admin, who vouches for the email address, so no OTP is needed.
+    public async createCashier(inputs: SignupDTO): Promise<IUser> {
+        return this.createAccount(inputs, { confirmEmail: new Date() });
+    }
+
+    private async createAccount({ email, password, username }: SignupDTO, extra: Partial<IUser> = {}): Promise<IUser> {
 
         const checkUserExist = await this.userRepository.findOne({
             filter: { email },
@@ -74,11 +113,8 @@ class AuthenticationService {
                 username,
                 email,
                 password: await generateHash({ plaintext: password }),
+                ...extra,
             },
-        });
-
-        emailEmitter.emit("sendEmail", async () => {
-            await this.sendEmailOtp({ title: "Verify_Email", subject: EmailEnum.ConfirmEmail, email });
         });
 
         // .create() returns the in-memory document with all fields set, so select:false on the
@@ -89,6 +125,7 @@ class AuthenticationService {
     }
 
     async confirmEmail({ otp, email }: ConfirmEmailDTO): Promise<void> {
+        await this.assertSignupOpen();
 
         const account = await this.userRepository.findOne({
             filter: { email, confirmEmail: { $exists: false } }
@@ -106,6 +143,7 @@ class AuthenticationService {
         }
 
         account.confirmEmail = new Date();
+        account.role = RoleEnum.Admin;
         await account.save();
 
         await this.redis.deleteKey(await this.redis.keys(this.redis.otpKey({ email, subject: EmailEnum.ConfirmEmail })));

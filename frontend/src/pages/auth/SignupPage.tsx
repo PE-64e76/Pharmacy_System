@@ -37,7 +37,7 @@ export function SignupPage() {
   };
 
   return (
-    <AuthLayout title="إنشاء حساب جديد" description="أنشئ حسابك للبدء في استخدام النظام">
+    <AuthLayout title="إنشاء حساب جديد" description="لإنشاء حساب المدير أول مرة فقط، وبعدها يضيف المدير حسابات الكاشير">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <Input
           label="الاسم الكامل"

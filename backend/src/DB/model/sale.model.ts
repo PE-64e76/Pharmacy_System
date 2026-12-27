@@ -114,6 +114,12 @@ const saleSchema = new Schema<ISale>({
     collection: "Sales",
 });
 
+interface ICounter { _id: string; seq: number; }
+const CounterModel: Model<ICounter> = models.Counter || model<ICounter>("Counter", new Schema<ICounter>({
+    _id: String,
+    seq: Number,
+}, { collection: "Counters" }));
+
 // Generate a unique invoice number before saving: INV-YYYYMMDD-XXXX
 saleSchema.pre("save", async function (this) {
     if (!this.isNew || this.invoiceNumber) {
@@ -126,15 +132,20 @@ saleSchema.pre("save", async function (this) {
     const day = String(today.getDate()).padStart(2, "0");
     const dateStr = `${year}${month}${day}`;
 
-    const lastInvoice = await SaleModel
-        .findOne({ invoiceNumber: new RegExp(`^INV-${dateStr}`) })
-        .sort({ invoiceNumber: -1 });
-
-    let sequence = 1;
-    if (lastInvoice) {
-        const lastSequence = parseInt(lastInvoice.invoiceNumber.split("-")[2] as string, 10);
-        sequence = lastSequence + 1;
+    const counterId = `INV-${dateStr}`;
+    if (!await CounterModel.exists({ _id: counterId })) {
+        // First sale of the day: continue after any invoice saved before this counter existed.
+        const lastInvoice = await SaleModel
+            .findOne({ invoiceNumber: new RegExp(`^${counterId}`) })
+            .sort({ invoiceNumber: -1 });
+        await CounterModel.updateOne(
+            { _id: counterId },
+            { $setOnInsert: { seq: lastInvoice ? parseInt(lastInvoice.invoiceNumber.split("-")[2] as string, 10) : 0 } },
+            { upsert: true },
+        );
     }
+    // $inc is atomic, so two sales saved at the same instant never get the same number.
+    const { seq: sequence } = await CounterModel.findByIdAndUpdate(counterId, { $inc: { seq: 1 } }, { returnDocument: "after" }).orFail();
 
     this.invoiceNumber = `INV-${dateStr}-${String(sequence).padStart(4, "0")}`;
 });

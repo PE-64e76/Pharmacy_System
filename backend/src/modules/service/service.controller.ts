@@ -3,13 +3,15 @@ import { Router } from "express";
 import serviceService from "./service.service";
 import { successResponse } from "../../common/response";
 import * as validators from "./service.validation";
-import { authentication, validation } from "../../middleware";
+import { authentication, authorization, validation } from "../../middleware";
+import { RoleEnum } from "../../common/enum";
 
 const router = Router();
 
 router.use(authentication());
 
 router.post("/",
+    authorization(RoleEnum.Admin),
     validation(validators.createService),
     async (req: Request, res: Response) => {
         const data = await serviceService.create(req.body);
@@ -31,6 +33,7 @@ router.get("/:id",
     });
 
 router.put("/:id",
+    authorization(RoleEnum.Admin),
     validation(validators.updateService),
     async (req: Request, res: Response) => {
         const data = await serviceService.update(req.params.id as string, req.body);
@@ -38,6 +41,7 @@ router.put("/:id",
     });
 
 router.delete("/:id",
+    authorization(RoleEnum.Admin),
     validation(validators.serviceId),
     async (req: Request, res: Response) => {
         const data = await serviceService.delete(req.params.id as string);

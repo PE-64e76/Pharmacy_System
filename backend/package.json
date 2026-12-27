@@ -5,6 +5,7 @@
   "main": "./dist/main.js",
   "scripts": {
     "build": "tsc",
+    "test": "npm run build && node --test test/stock-and-roles.test.js",
     "start": "node dist/main.js",
     "start:dev": "cross-env NODE_ENV=development concurrently \"tsc --watch\" \"node --watch dist/main.js\""
   },
@@ -20,7 +21,7 @@
     "express-rate-limit": "^8.6.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.8.0",
-    "nodemailer": "^9.0.3",
+    "nodemailer": "^10.6.11",
     "redis": "^6.1.0",
     "zod": "^4.4.3"
   },

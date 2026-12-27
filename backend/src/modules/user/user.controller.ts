@@ -1,8 +1,10 @@
 import { Request, Response, Router } from "express";
 import { successResponse } from "../../common/response";
 import userService from "./user.service";
-import { authentication } from "../../middleware";
-import { TokenTypeEnum } from "../../common/enum";
+import authService from "../auth/auth.service";
+import { signup } from "../auth/auth.validation";
+import { authentication, authorization, validation } from "../../middleware";
+import { RoleEnum, TokenTypeEnum } from "../../common/enum";
 
 
 const router = Router();
@@ -13,6 +15,15 @@ router.post(
     async (req: Request, res: Response) => {
         const status = await userService.logout(req.body.flag, req.user, req.decoded as { sub: string, iat: number, jti: string; });
         return successResponse({ res, status });
+    });
+
+router.post("/",
+    authentication(),
+    authorization(RoleEnum.Admin),
+    validation(signup),
+    async (req: Request, res: Response) => {
+        const data = await authService.createCashier(req.body);
+        return successResponse({ res, status: 201, data });
     });
 
 router.get("/",

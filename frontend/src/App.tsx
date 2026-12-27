@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/Toast";
 import { AuthProvider } from "@/context/AuthContext";
-import { ProtectedRoute, GuestRoute } from "@/components/layout/ProtectedRoute";
+import { AdminRoute, ProtectedRoute, GuestRoute } from "@/components/layout/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageSpinner } from "@/components/ui/Spinner";
 
@@ -82,14 +82,16 @@ function App() {
                       </Suspense>
                     }
                   />
-                  <Route
-                    path="/reports"
-                    element={
-                      <Suspense fallback={<PageSpinner />}>
-                        <ReportsPage />
-                      </Suspense>
-                    }
-                  />
+                  <Route element={<AdminRoute />}>
+                    <Route
+                      path="/reports"
+                      element={
+                        <Suspense fallback={<PageSpinner />}>
+                          <ReportsPage />
+                        </Suspense>
+                      }
+                    />
+                  </Route>
                 </Route>
               </Route>
 

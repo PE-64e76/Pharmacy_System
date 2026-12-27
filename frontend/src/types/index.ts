@@ -13,6 +13,7 @@ export interface User {
   lastName: string;
   username?: string;
   email: string;
+  role: "admin" | "cashier";
   confirmEmail?: string;
   changeCredentialsTime?: string;
   createdAt: string;
